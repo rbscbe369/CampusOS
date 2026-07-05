@@ -1,0 +1,1123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------
+// MULTI-TENANT INSTITUTION ENGINE (PROMPT 004)
+// ----------------------------------------
+
+model Institution {
+  id                String    @id @default(uuid())
+  code              String    @unique
+  name              String
+  shortName         String?   @map("short_name")
+  institutionType   String    @map("institution_type") // e.g. SCHOOL, COLLEGE, UNIVERSITY
+  registrationNo    String?   @map("registration_no")
+  affiliation       String?
+  accreditation     String?
+  logo              String?
+  website           String?
+  email             String?
+  phone             String?
+  alternatePhone    String?   @map("alternate_phone")
+  address           String?
+  city              String?
+  district          String?
+  state             String?
+  country           String?
+  postalCode        String?   @map("postal_code")
+  timeZone          String?   @map("time_zone")
+  currency          String?
+  status            String    @default("ACTIVE")
+  
+  // Audit fields
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
+  createdBy         String?   @map("created_by")
+  updatedBy         String?   @map("updated_by")
+  version           Int       @default(1)
+
+  // Relations
+  users             User[]
+  roles             Role[]
+  campuses          Campus[]
+  settings          InstitutionSettings?
+  departments       Department[]
+  academicYears     AcademicYear[]
+
+    configItems       ConfigurationItem[]
+  workingPatterns   WorkingPattern[]
+  shifts            Shift[]
+  calendarEvents    CalendarEvent[]
+  rules             Rule[]
+  faculty           Faculty[]
+  timetables        Timetable[]
+  students          Student[]
+  subjects          Subject[]
+  resources       Resource[]
+
+  @@map("institutions")
+  examinations Examination[]
+  hallTickets HallTicket[]
+}
+
+model InstitutionSettings {
+  id              String    @id @default(uuid())
+  institutionId   String    @unique @map("institution_id")
+  settings        Json      // JSON-based configuration (Language, Theme, Branding)
+
+  // Audit fields
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  updatedBy       String?   @map("updated_by")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+
+  @@map("institution_settings")
+}
+
+model Campus {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  code            String
+  name            String
+  address         String?
+  contactDetails  String?   @map("contact_details")
+  gpsCoordinates  String?   @map("gps_coordinates")
+  status          String    @default("ACTIVE")
+  
+  // Audit fields
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  buildings       Building[]
+  resources       Resource[]
+  timetables      Timetable[]
+  configItems     ConfigurationItem[]
+
+  @@unique([institutionId, code])
+  @@map("campuses")
+  examinations Examination[]
+}
+
+model Building {
+  id              String    @id @default(uuid())
+  campusId        String    @map("campus_id")
+  name            String
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  campus          Campus    @relation(fields: [campusId], references: [id])
+  floors          Floor[]
+  resources       Resource[]
+
+
+  @@map("buildings")
+}
+
+model Floor {
+  id              String    @id @default(uuid())
+  buildingId      String    @map("building_id")
+  name            String
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  building        Building  @relation(fields: [buildingId], references: [id])
+
+  @@map("floors")
+
+  resources       Resource[]
+
+}
+
+model Department {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  code            String
+  name            String
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  programs        Program[]
+  faculty           Faculty[]
+
+  subjects        Subject[]
+
+  @@unique([institutionId, code])
+  @@map("departments")
+}
+
+model Program {
+  id              String    @id @default(uuid())
+  departmentId    String    @map("department_id")
+  code            String
+  name            String
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  department      Department @relation(fields: [departmentId], references: [id])
+  courses         Course[]
+  students        Student[]
+  subjects        Subject[]
+
+  @@map("programs")
+  timetables Timetable[]
+}
+
+model Course {
+  id              String    @id @default(uuid())
+  programId       String    @map("program_id")
+  code            String
+  name            String
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  program         Program   @relation(fields: [programId], references: [id])
+  semesters       Semester[]
+  students        Student[]
+
+  @@map("courses")
+  timetables Timetable[]
+  examSchedules ExaminationSchedule[]
+}
+
+model AcademicYear {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  name            String    // e.g. "2026-2027"
+  startDate       DateTime  @map("start_date")
+  endDate         DateTime  @map("end_date")
+  isCurrent       Boolean   @default(false) @map("is_current")
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  batches         Batch[]
+  students        Student[]
+
+  @@map("academic_years")
+  timetables Timetable[]
+  examinations Examination[]
+}
+
+model Semester {
+  id              String    @id @default(uuid())
+  courseId        String    @map("course_id")
+  semesterNumber  Int       @map("semester_number")
+  name            String
+  duration        Int?
+  orderIndex      Int       @default(0) @map("order_index")
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  course          Course    @relation(fields: [courseId], references: [id])
+  sections        Section[]
+  students        Student[]
+  subjects        Subject[]
+
+  @@map("semesters")
+  timetables Timetable[]
+  examSchedules ExaminationSchedule[]
+}
+
+model Section {
+  id              String    @id @default(uuid())
+  semesterId      String    @map("semester_id")
+  name            String    // e.g. "A", "Alpha"
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  semester        Semester  @relation(fields: [semesterId], references: [id])
+
+  @@map("sections")
+
+  students        Student[]
+
+  timetableSlots  TimetableSlot[]
+  timetables Timetable[]
+  examSchedules ExaminationSchedule[]
+}
+
+model Batch {
+  id              String    @id @default(uuid())
+  academicYearId  String    @map("academic_year_id")
+  name            String
+  status          String    @default("ACTIVE")
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id])
+
+  @@map("batches")
+
+  students        Student[]
+
+  timetableSlots  TimetableSlot[]
+}
+
+// ----------------------------------------
+// IDENTITY ENGINE (PROMPT 003)
+// ----------------------------------------
+
+model User {
+  id                  String    @id @default(uuid())
+  institutionId       String?   @map("institution_id") // Nullable for Super Admin
+  username            String    @unique
+  email               String    @unique
+  phone               String?   @unique
+  passwordHash        String    @map("password_hash")
+  passwordChangedAt   DateTime? @map("password_changed_at")
+  status              String    @default("ACTIVE") // ACTIVE, INACTIVE, LOCKED
+  lastLogin           DateTime? @map("last_login")
+  failedLoginCount    Int       @default(0) @map("failed_login_count")
+  accountLockUntil    DateTime? @map("account_lock_until")
+  
+  // Audit fields
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+  createdBy           String?   @map("created_by")
+  updatedBy           String?   @map("updated_by")
+  version             Int       @default(1)
+
+  // Relations
+  institution         Institution? @relation(fields: [institutionId], references: [id])
+  roles               UserRole[]
+  refreshTokens       RefreshToken[]
+  loginHistory        LoginHistory[]
+  passwordHistory     PasswordHistory[]
+
+  @@map("users")
+}
+
+model Role {
+  id                  String    @id @default(uuid())
+  institutionId       String?   @map("institution_id") // Nullable for Global Roles
+  name                String
+  description         String?
+  
+  // Audit fields
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+  createdBy           String?   @map("created_by")
+  updatedBy           String?   @map("updated_by")
+  version             Int       @default(1)
+
+  // Relations
+  institution         Institution? @relation(fields: [institutionId], references: [id])
+  permissions         RolePermission[]
+  users               UserRole[]
+
+  @@unique([institutionId, name]) // A role name must be unique per institution
+  @@map("roles")
+}
+
+model Permission {
+  id                  String    @id @default(uuid())
+  name                String    @unique // e.g., 'user.create', 'timetable.generate'
+  description         String?
+  
+  // Audit fields
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+  createdBy           String?   @map("created_by")
+  updatedBy           String?   @map("updated_by")
+  version             Int       @default(1)
+
+  // Relations
+  roles               RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId              String    @map("role_id")
+  permissionId        String    @map("permission_id")
+  assignedAt          DateTime  @default(now()) @map("assigned_at")
+  assignedBy          String?   @map("assigned_by")
+
+  role                Role        @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission          Permission  @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId              String    @map("user_id")
+  roleId              String    @map("role_id")
+  assignedAt          DateTime  @default(now()) @map("assigned_at")
+  assignedBy          String?   @map("assigned_by")
+
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id                  String    @id @default(uuid())
+  userId              String    @map("user_id")
+  tokenHash           String    @unique @map("token_hash")
+  device              String?
+  browser             String?
+  ip                  String?
+  expiresAt           DateTime  @map("expires_at")
+  revokedAt           DateTime? @map("revoked_at")
+  
+  createdAt           DateTime  @default(now()) @map("created_at")
+  
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model LoginHistory {
+  id                  String    @id @default(uuid())
+  userId              String    @map("user_id")
+  device              String?
+  browser             String?
+  os                  String?
+  location            String?
+  ip                  String?
+  status              String    // SUCCESS, FAILED, LOCKED
+  loginTime           DateTime  @default(now()) @map("login_time")
+  logoutTime          DateTime? @map("logout_time")
+  
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("login_history")
+}
+
+model PasswordHistory {
+  id                  String    @id @default(uuid())
+  userId              String    @map("user_id")
+  passwordHash        String    @map("password_hash")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_history")
+}
+
+
+// ----------------------------------------
+// CONFIGURATION ENGINE (PROMPT 005)
+// ----------------------------------------
+
+model ConfigurationCategory {
+  id              String    @id @default(uuid())
+  code            String    @unique // e.g. ACADEMIC, TIMETABLE
+  name            String
+  description     String?
+  
+  groups          ConfigurationGroup[]
+
+  @@map("configuration_categories")
+}
+
+model ConfigurationGroup {
+  id              String    @id @default(uuid())
+  categoryId      String    @map("category_id")
+  code            String    @unique
+  name            String
+  
+  category        ConfigurationCategory @relation(fields: [categoryId], references: [id])
+  items           ConfigurationItem[]
+
+  @@map("configuration_groups")
+}
+
+model ConfigurationItem {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  groupId         String    @map("group_id")
+  key             String
+  displayName     String    @map("display_name")
+  description     String?
+  valueType       String    @map("value_type") // String, Number, Boolean, JSON, Date, Enum
+  defaultValue    String?   @map("default_value")
+  currentValue    String?   @map("current_value")
+  validationRules Json?     @map("validation_rules")
+  jsonSchema      Json?     @map("json_schema")
+  isEditable      Boolean   @default(true) @map("is_editable")
+  
+  // Scopes
+  campusId        String?   @map("campus_id")
+  moduleScope     String?   @map("module_scope")
+  
+  // Audit & Versioning
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  updatedBy       String?   @map("updated_by")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  group           ConfigurationGroup @relation(fields: [groupId], references: [id])
+  campus          Campus?     @relation(fields: [campusId], references: [id])
+
+  @@unique([institutionId, key])
+  @@map("configuration_items")
+}
+
+model WorkingPattern {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  name            String
+  patternType     String    @map("pattern_type") // e.g. MONDAY_FRIDAY, CUSTOM
+  isDefault       Boolean   @default(false) @map("is_default")
+  config          Json      // Detailed config for alternate saturdays, rotating weeks
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+
+  @@map("working_patterns")
+}
+
+model Shift {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  code            String
+  name            String
+  startTime       String    @map("start_time") // HH:MM
+  endTime         String    @map("end_time")   // HH:MM
+  orderIndex      Int       @default(0) @map("order_index")
+  status          String    @default("ACTIVE")
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  timeBlocks      TimeBlock[]
+
+  @@unique([institutionId, code])
+  @@map("shifts")
+  timetables Timetable[]
+}
+
+model TimeBlock {
+  id              String    @id @default(uuid())
+  shiftId         String    @map("shift_id")
+  sequence        Int
+  blockType       String    @map("block_type") // TEACHING, BREAK, LUNCH, ASSEMBLY
+  startTime       String    @map("start_time")
+  endTime         String    @map("end_time")
+  durationMinutes Int       @map("duration_minutes")
+  displayName     String    @map("display_name")
+  
+  shift           Shift     @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@map("time_blocks")
+
+  timetableSlots  TimetableSlot[]
+}
+
+model CalendarEvent {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  date            DateTime
+  eventType       String    @map("event_type") // WORKING_DAY, HOLIDAY, EXAM, etc.
+  title           String?
+  description     String?
+  isFullDay       Boolean   @default(true) @map("is_full_day")
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+
+  @@map("calendar_events")
+}
+
+model RuleCategory {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  name            String
+  
+  rules           Rule[]
+
+  @@map("rule_categories")
+}
+
+model Rule {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  categoryId      String    @map("category_id")
+  name            String
+  description     String?
+  priority        Int       @default(0)
+  status          String    @default("ACTIVE")
+  version         Int       @default(1)
+  
+  category        RuleCategory @relation(fields: [categoryId], references: [id])
+  institution     Institution  @relation(fields: [institutionId], references: [id])
+  conditions      RuleCondition[]
+  actions         RuleAction[]
+
+  @@map("rules")
+}
+
+model RuleCondition {
+  id              String    @id @default(uuid())
+  ruleId          String    @map("rule_id")
+  field           String
+  operator        String
+  value           String
+  
+  rule            Rule      @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@map("rule_conditions")
+}
+
+model RuleAction {
+  id              String    @id @default(uuid())
+  ruleId          String    @map("rule_id")
+  actionType      String    @map("action_type") // REJECT, WARN, ALLOW, NOTIFY
+  message         String?
+  
+  rule            Rule      @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@map("rule_actions")
+}
+
+
+// ----------------------------------------
+// MASTER ACADEMIC DATA ENGINE (PROMPT 006)
+// ----------------------------------------
+
+model Faculty {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  employeeCode    String    @map("employee_code")
+  firstName       String    @map("first_name")
+  lastName        String    @map("last_name")
+  shortName       String?   @map("short_name")
+  email           String
+  phone           String?
+  gender          String?
+  dateOfBirth     DateTime? @map("date_of_birth")
+  joiningDate     DateTime? @map("joining_date")
+  departmentId    String?   @map("department_id")
+  designation     String?
+  employmentType  String    @default("FULL_TIME") @map("employment_type")
+  qualification   String?
+  experience      Int?
+  status          String    @default("ACTIVE")
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  department      Department? @relation(fields: [departmentId], references: [id])
+
+  @@unique([institutionId, employeeCode])
+  @@map("faculty")
+
+  timetableSlots  TimetableSlot[]
+  constraint      FacultyConstraint?
+  invigilations InvigilatorAllocation[]
+}
+
+model Student {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  admissionNumber String    @map("admission_number")
+  registerNumber  String?   @map("register_number")
+  rollNumber      String?   @map("roll_number")
+  firstName       String    @map("first_name")
+  lastName        String    @map("last_name")
+  email           String?
+  phone           String?
+  gender          String?
+  dateOfBirth     DateTime? @map("date_of_birth")
+  bloodGroup      String?   @map("blood_group")
+  
+  academicYearId  String?   @map("academic_year_id")
+  programId       String?   @map("program_id")
+  courseId        String?   @map("course_id")
+  semesterId      String?   @map("semester_id")
+  sectionId       String?   @map("section_id")
+  batchId         String?   @map("batch_id")
+  
+  hostelRequired  Boolean   @default(false) @map("hostel_required")
+  transportRequired Boolean @default(false) @map("transport_required")
+  status          String    @default("ACTIVE")
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  academicYear    AcademicYear? @relation(fields: [academicYearId], references: [id])
+  program         Program?    @relation(fields: [programId], references: [id])
+  course          Course?     @relation(fields: [courseId], references: [id])
+  semester        Semester?   @relation(fields: [semesterId], references: [id])
+  section         Section?    @relation(fields: [sectionId], references: [id])
+  batch           Batch?      @relation(fields: [batchId], references: [id])
+
+  parents         ParentGuardian[]
+
+  @@unique([institutionId, admissionNumber])
+  @@map("students")
+
+  seatingPlans SeatingPlan[]
+  hallTickets HallTicket[]
+}
+
+model ParentGuardian {
+  id              String    @id @default(uuid())
+  studentId       String    @map("student_id")
+  relationship    String    // FATHER, MOTHER, GUARDIAN
+  firstName       String    @map("first_name")
+  lastName        String    @map("last_name")
+  occupation      String?
+  phone           String?
+  email           String?
+  address         String?
+  
+  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("parent_guardians")
+}
+
+model Subject {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  code            String
+  name            String
+  shortName       String?   @map("short_name")
+  credits         Float?
+  departmentId    String?   @map("department_id")
+  programId       String?   @map("program_id")
+  semesterId      String?   @map("semester_id")
+  
+  isTheory        Boolean   @default(true) @map("is_theory")
+  isPractical     Boolean   @default(false) @map("is_practical")
+  isLab           Boolean   @default(false) @map("is_lab")
+  subjectType     String    @default("CORE") @map("subject_type") // CORE, ELECTIVE
+  
+  weeklyHours     Int       @default(4) @map("weekly_hours")
+  maxClassesPerDay Int      @default(1) @map("max_classes_per_day")
+  minClassesPerWeek Int     @default(1) @map("min_classes_per_week")
+  doublePeriodRequired Boolean @default(false) @map("double_period_required")
+  consecutiveRequired Boolean @default(false) @map("consecutive_required")
+  
+  status          String    @default("ACTIVE")
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  department      Department? @relation(fields: [departmentId], references: [id])
+  program         Program?    @relation(fields: [programId], references: [id])
+  semester        Semester?   @relation(fields: [semesterId], references: [id])
+
+  @@unique([institutionId, code])
+  @@map("subjects")
+
+  timetableSlots  TimetableSlot[]
+
+
+  constraint SubjectConstraint?
+  examPapers ExaminationPaper[]
+  examSchedules ExaminationSchedule[]
+}
+
+model Resource {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  campusId        String?   @map("campus_id")
+  code            String
+  name            String
+  resourceType    String    @map("resource_type") // CLASSROOM, LAB, SEMINAR_HALL
+  capacity        Int       @default(30)
+  
+  buildingId      String?   @map("building_id")
+  floorId         String?   @map("floor_id")
+  
+  hasProjector    Boolean   @default(false) @map("has_projector")
+  hasSmartBoard   Boolean   @default(false) @map("has_smart_board")
+  hasInternet     Boolean   @default(false) @map("has_internet")
+  hasAC           Boolean   @default(false) @map("has_ac")
+  
+  status          String    @default("ACTIVE")
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  campus          Campus?     @relation(fields: [campusId], references: [id])
+  building        Building?   @relation(fields: [buildingId], references: [id])
+  floor           Floor?      @relation(fields: [floorId], references: [id])
+
+  @@unique([institutionId, code])
+  @@map("resources")
+
+  timetableSlots  TimetableSlot[]
+  constraint      ResourceConstraint?
+  hallAllocations HallAllocation[]
+}
+
+
+
+// ----------------------------------------
+// ENTERPRISE TIMETABLE ENGINE (PROMPT 007)
+// ----------------------------------------
+
+model Timetable {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  campusId        String?   @map("campus_id")
+  academicYearId  String    @map("academic_year_id")
+  programId       String?   @map("program_id")
+  courseId        String?   @map("course_id")
+  semesterId      String?   @map("semester_id")
+  sectionId       String?   @map("section_id")
+  shiftId         String?   @map("shift_id")
+  name            String
+  description     String?
+  status          String    @default("DRAFT") // DRAFT, REVIEW, APPROVED, PUBLISHED, ARCHIVED
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  campus          Campus?     @relation(fields: [campusId], references: [id])
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id])
+  program         Program?    @relation(fields: [programId], references: [id])
+  course          Course?     @relation(fields: [courseId], references: [id])
+  semester        Semester?   @relation(fields: [semesterId], references: [id])
+  section         Section?    @relation(fields: [sectionId], references: [id])
+  shift           Shift?      @relation(fields: [shiftId], references: [id])
+
+  versions        TimetableVersion[]
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@map("timetables")
+
+
+}
+
+model TimetableVersion {
+  id              String    @id @default(uuid())
+  timetableId     String    @map("timetable_id")
+  versionNumber   Int       @map("version_number")
+  name            String    // e.g. "Draft v1", "Published Fall 2026"
+  isPublished     Boolean   @default(false) @map("is_published")
+  publishedAt     DateTime? @map("published_at")
+  publishedBy     String?   @map("published_by")
+  
+  timetable       Timetable @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  slots           TimetableSlot[]
+  conflicts       TimetableConflict[]
+  runs            SchedulingRun[]
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@map("timetable_versions")
+}
+
+model TimetableSlot {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  dayOfWeek       String    @map("day_of_week") // MONDAY, TUESDAY...
+  timeBlockId     String    @map("time_block_id")
+  
+  facultyId       String?   @map("faculty_id")
+  subjectId       String?   @map("subject_id")
+  resourceId      String?   @map("resource_id") // Room
+  batchId         String?   @map("batch_id")
+  sectionId       String?   @map("section_id")
+  
+  durationMinutes Int       @default(60) @map("duration_minutes")
+  isDoublePeriod  Boolean   @default(false) @map("is_double_period")
+  
+  version         TimetableVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  timeBlock       TimeBlock   @relation(fields: [timeBlockId], references: [id])
+  faculty         Faculty?    @relation(fields: [facultyId], references: [id])
+  subject         Subject?    @relation(fields: [subjectId], references: [id])
+  resource        Resource?   @relation(fields: [resourceId], references: [id])
+  batch           Batch?      @relation(fields: [batchId], references: [id])
+  section         Section?    @relation(fields: [sectionId], references: [id])
+
+  @@map("timetable_slots")
+}
+
+model TimetableConflict {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  conflictType    String    @map("conflict_type") // FACULTY_CLASH, ROOM_CLASH, CALENDAR_VIOLATION
+  severity        String    // CRITICAL, HIGH, MEDIUM, WARNING
+  entityType      String    @map("entity_type") // FACULTY, ROOM, STUDENT
+  entityId        String    @map("entity_id")
+  description     String
+  
+  isResolved      Boolean   @default(false) @map("is_resolved")
+  resolutionType  String?   @map("resolution_type")
+  resolvedAt      DateTime? @map("resolved_at")
+  resolvedBy      String?   @map("resolved_by")
+  
+  version         TimetableVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("timetable_conflicts")
+}
+
+model SchedulingRun {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  endedAt         DateTime? @map("ended_at")
+  durationMs      Int?      @map("duration_ms")
+  status          String    // IN_PROGRESS, SUCCESS, FAILED
+  conflictsFound  Int       @default(0) @map("conflicts_found")
+  warningsFound   Int       @default(0) @map("warnings_found")
+  logUrl          String?   @map("log_url")
+  
+  version         TimetableVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("scheduling_runs")
+}
+
+model FacultyConstraint {
+  id              String    @id @default(uuid())
+  facultyId       String    @map("faculty_id")
+  maxPeriodsPerDay Int      @default(6) @map("max_periods_per_day")
+  maxPeriodsPerWeek Int     @default(30) @map("max_periods_per_week")
+  minWorkload     Int       @default(10) @map("min_workload")
+  unavailableBlocks Json?   @map("unavailable_blocks") // Array of TimeBlock IDs
+  preferredBlocks Json?     @map("preferred_blocks")
+  
+  faculty         Faculty   @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+
+  @@unique([facultyId])
+  @@map("faculty_constraints")
+}
+
+model SubjectConstraint {
+  id              String    @id @default(uuid())
+  subjectId       String    @map("subject_id")
+  preferredTimeOfDay String? @map("preferred_time_of_day") // MORNING, AFTERNOON
+  preferredRoomType String?  @map("preferred_room_type")
+  
+  subject         Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectId])
+  @@map("subject_constraints")
+}
+
+model ResourceConstraint {
+  id              String    @id @default(uuid())
+  resourceId      String    @map("resource_id")
+  exclusiveCourseId String? @map("exclusive_course_id") // Only this course can use it
+  blockedBlocks   Json?     @map("blocked_blocks")
+  
+  resource        Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([resourceId])
+  @@map("resource_constraints")
+}
+
+
+// ----------------------------------------
+// EXAMINATION ENGINE (PROMPT 008)
+// ----------------------------------------
+
+model Examination {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  campusId        String?   @map("campus_id")
+  academicYearId  String    @map("academic_year_id")
+  
+  code            String
+  name            String
+  examType        String    @map("exam_type") // INTERNAL, MID_TERM, SEMESTER, UNIVERSITY, PRACTICAL
+  description     String?
+  status          String    @default("DRAFT") // DRAFT, PUBLISHED, ARCHIVED
+  
+  startDate       DateTime  @map("start_date")
+  endDate         DateTime  @map("end_date")
+  
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  campus          Campus?     @relation(fields: [campusId], references: [id])
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id])
+
+  versions        ExaminationVersion[]
+
+  @@unique([institutionId, code])
+  @@map("examinations")
+}
+
+model ExaminationVersion {
+  id              String    @id @default(uuid())
+  examinationId   String    @map("examination_id")
+  versionNumber   Int       @map("version_number")
+  name            String
+  isPublished     Boolean   @default(false) @map("is_published")
+  publishedAt     DateTime? @map("published_at")
+  publishedBy     String?   @map("published_by")
+
+  examination     Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  sessions        ExaminationSession[]
+  schedules       ExaminationSchedule[]
+  hallAllocations HallAllocation[]
+  invigilators    InvigilatorAllocation[]
+  conflicts       ExaminationConflict[]
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@map("examination_versions")
+}
+
+model ExaminationSession {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  date            DateTime
+  sessionType     String    @map("session_type") // MORNING, AFTERNOON, EVENING
+  startTime       String    @map("start_time")
+  endTime         String    @map("end_time")
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  papers          ExaminationPaper[]
+  schedules       ExaminationSchedule[]
+
+  @@map("examination_sessions")
+}
+
+model ExaminationPaper {
+  id              String    @id @default(uuid())
+  sessionId       String    @map("session_id")
+  subjectId       String    @map("subject_id")
+  durationMinutes Int       @map("duration_minutes")
+  maximumMarks    Float     @map("maximum_marks")
+  passMarks       Float     @map("pass_marks")
+  isPractical     Boolean   @default(false) @map("is_practical")
+
+  session         ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  subject         Subject            @relation(fields: [subjectId], references: [id])
+
+  @@map("examination_papers")
+}
+
+model ExaminationSchedule {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  sessionId       String    @map("session_id")
+  subjectId       String    @map("subject_id")
+  
+  courseId        String?   @map("course_id")
+  semesterId      String?   @map("semester_id")
+  sectionId       String?   @map("section_id")
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  session         ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  subject         Subject            @relation(fields: [subjectId], references: [id])
+  
+  course          Course?   @relation(fields: [courseId], references: [id])
+  semester        Semester? @relation(fields: [semesterId], references: [id])
+  section         Section?  @relation(fields: [sectionId], references: [id])
+
+  @@map("examination_schedules")
+}
+
+model HallAllocation {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  resourceId      String    @map("resource_id") // Room
+  date            DateTime
+  sessionType     String    @map("session_type") // Ties to Session logic manually
+  
+  allocatedCapacity Int     @map("allocated_capacity")
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  resource        Resource           @relation(fields: [resourceId], references: [id])
+  seatingPlans    SeatingPlan[]
+  invigilators    InvigilatorAllocation[]
+
+  @@map("hall_allocations")
+}
+
+model SeatingPlan {
+  id              String    @id @default(uuid())
+  hallAllocationId String   @map("hall_allocation_id")
+  studentId       String    @map("student_id")
+  rowNumber       Int       @map("row_number")
+  columnNumber    Int       @map("column_number")
+  deskNumber      String?   @map("desk_number")
+  seatLabel       String?   @map("seat_label")
+
+  hallAllocation  HallAllocation @relation(fields: [hallAllocationId], references: [id], onDelete: Cascade)
+  student         Student        @relation(fields: [studentId], references: [id])
+
+  @@map("seating_plans")
+}
+
+model HallTicket {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  studentId       String    @map("student_id")
+  examinationId   String    @map("examination_id") // Links to root Examination
+  
+  qrCodeData      String    @map("qr_code_data")
+  barcodeData     String?   @map("barcode_data")
+  status          String    @default("GENERATED") // GENERATED, DOWNLOADED
+  downloadedAt    DateTime? @map("downloaded_at")
+  
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  student         Student     @relation(fields: [studentId], references: [id])
+
+  @@unique([studentId, examinationId])
+  @@map("hall_tickets")
+}
+
+model InvigilatorAllocation {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  hallAllocationId String   @map("hall_allocation_id")
+  facultyId       String    @map("faculty_id")
+  status          String    @default("ASSIGNED") // ASSIGNED, CONFIRMED, SUBSTITUTED
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  hallAllocation  HallAllocation     @relation(fields: [hallAllocationId], references: [id], onDelete: Cascade)
+  faculty         Faculty            @relation(fields: [facultyId], references: [id])
+
+  @@map("invigilator_allocations")
+}
+
+model ExaminationConflict {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  conflictType    String    @map("conflict_type") // SEATING_CLASH, CAPACITY_EXCEEDED, INVIGILATOR_DOUBLE_BOOKED
+  severity        String    // CRITICAL, HIGH, MEDIUM, WARNING
+  description     String
+  
+  isResolved      Boolean   @default(false) @map("is_resolved")
+  resolutionType  String?   @map("resolution_type")
+  resolvedAt      DateTime? @map("resolved_at")
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("examination_conflicts")
+}
+

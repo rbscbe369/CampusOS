@@ -1,0 +1,153 @@
+// ----------------------------------------
+// ENTERPRISE TIMETABLE ENGINE (PROMPT 007)
+// ----------------------------------------
+
+model Timetable {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  campusId        String?   @map("campus_id")
+  academicYearId  String    @map("academic_year_id")
+  programId       String?   @map("program_id")
+  courseId        String?   @map("course_id")
+  semesterId      String?   @map("semester_id")
+  sectionId       String?   @map("section_id")
+  shiftId         String?   @map("shift_id")
+  name            String
+  description     String?
+  status          String    @default("DRAFT") // DRAFT, REVIEW, APPROVED, PUBLISHED, ARCHIVED
+  
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  campus          Campus?     @relation(fields: [campusId], references: [id])
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id])
+  program         Program?    @relation(fields: [programId], references: [id])
+  course          Course?     @relation(fields: [courseId], references: [id])
+  semester        Semester?   @relation(fields: [semesterId], references: [id])
+  section         Section?    @relation(fields: [sectionId], references: [id])
+  shift           Shift?      @relation(fields: [shiftId], references: [id])
+
+  versions        TimetableVersion[]
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@map("timetables")
+}
+
+model TimetableVersion {
+  id              String    @id @default(uuid())
+  timetableId     String    @map("timetable_id")
+  versionNumber   Int       @map("version_number")
+  name            String    // e.g. "Draft v1", "Published Fall 2026"
+  isPublished     Boolean   @default(false) @map("is_published")
+  publishedAt     DateTime? @map("published_at")
+  publishedBy     String?   @map("published_by")
+  
+  timetable       Timetable @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  slots           TimetableSlot[]
+  conflicts       TimetableConflict[]
+  runs            SchedulingRun[]
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@map("timetable_versions")
+}
+
+model TimetableSlot {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  dayOfWeek       String    @map("day_of_week") // MONDAY, TUESDAY...
+  timeBlockId     String    @map("time_block_id")
+  
+  facultyId       String?   @map("faculty_id")
+  subjectId       String?   @map("subject_id")
+  resourceId      String?   @map("resource_id") // Room
+  batchId         String?   @map("batch_id")
+  sectionId       String?   @map("section_id")
+  
+  durationMinutes Int       @default(60) @map("duration_minutes")
+  isDoublePeriod  Boolean   @default(false) @map("is_double_period")
+  
+  version         TimetableVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  timeBlock       TimeBlock   @relation(fields: [timeBlockId], references: [id])
+  faculty         Faculty?    @relation(fields: [facultyId], references: [id])
+  subject         Subject?    @relation(fields: [subjectId], references: [id])
+  resource        Resource?   @relation(fields: [resourceId], references: [id])
+  batch           Batch?      @relation(fields: [batchId], references: [id])
+  section         Section?    @relation(fields: [sectionId], references: [id])
+
+  @@map("timetable_slots")
+}
+
+model TimetableConflict {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  conflictType    String    @map("conflict_type") // FACULTY_CLASH, ROOM_CLASH, CALENDAR_VIOLATION
+  severity        String    // CRITICAL, HIGH, MEDIUM, WARNING
+  entityType      String    @map("entity_type") // FACULTY, ROOM, STUDENT
+  entityId        String    @map("entity_id")
+  description     String
+  
+  isResolved      Boolean   @default(false) @map("is_resolved")
+  resolutionType  String?   @map("resolution_type")
+  resolvedAt      DateTime? @map("resolved_at")
+  resolvedBy      String?   @map("resolved_by")
+  
+  version         TimetableVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("timetable_conflicts")
+}
+
+model SchedulingRun {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  endedAt         DateTime? @map("ended_at")
+  durationMs      Int?      @map("duration_ms")
+  status          String    // IN_PROGRESS, SUCCESS, FAILED
+  conflictsFound  Int       @default(0) @map("conflicts_found")
+  warningsFound   Int       @default(0) @map("warnings_found")
+  logUrl          String?   @map("log_url")
+  
+  version         TimetableVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("scheduling_runs")
+}
+
+model FacultyConstraint {
+  id              String    @id @default(uuid())
+  facultyId       String    @map("faculty_id")
+  maxPeriodsPerDay Int      @default(6) @map("max_periods_per_day")
+  maxPeriodsPerWeek Int     @default(30) @map("max_periods_per_week")
+  minWorkload     Int       @default(10) @map("min_workload")
+  unavailableBlocks Json?   @map("unavailable_blocks") // Array of TimeBlock IDs
+  preferredBlocks Json?     @map("preferred_blocks")
+  
+  faculty         Faculty   @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+
+  @@unique([facultyId])
+  @@map("faculty_constraints")
+}
+
+model SubjectConstraint {
+  id              String    @id @default(uuid())
+  subjectId       String    @map("subject_id")
+  preferredTimeOfDay String? @map("preferred_time_of_day") // MORNING, AFTERNOON
+  preferredRoomType String?  @map("preferred_room_type")
+  
+  subject         Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectId])
+  @@map("subject_constraints")
+}
+
+model ResourceConstraint {
+  id              String    @id @default(uuid())
+  resourceId      String    @map("resource_id")
+  exclusiveCourseId String? @map("exclusive_course_id") // Only this course can use it
+  blockedBlocks   Json?     @map("blocked_blocks")
+  
+  resource        Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([resourceId])
+  @@map("resource_constraints")
+}

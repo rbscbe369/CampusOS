@@ -1,0 +1,185 @@
+// ----------------------------------------
+// EXAMINATION ENGINE (PROMPT 008)
+// ----------------------------------------
+
+model Examination {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  campusId        String?   @map("campus_id")
+  academicYearId  String    @map("academic_year_id")
+  
+  code            String
+  name            String
+  examType        String    @map("exam_type") // INTERNAL, MID_TERM, SEMESTER, UNIVERSITY, PRACTICAL
+  description     String?
+  status          String    @default("DRAFT") // DRAFT, PUBLISHED, ARCHIVED
+  
+  startDate       DateTime  @map("start_date")
+  endDate         DateTime  @map("end_date")
+  
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  campus          Campus?     @relation(fields: [campusId], references: [id])
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id])
+
+  versions        ExaminationVersion[]
+
+  @@unique([institutionId, code])
+  @@map("examinations")
+}
+
+model ExaminationVersion {
+  id              String    @id @default(uuid())
+  examinationId   String    @map("examination_id")
+  versionNumber   Int       @map("version_number")
+  name            String
+  isPublished     Boolean   @default(false) @map("is_published")
+  publishedAt     DateTime? @map("published_at")
+  publishedBy     String?   @map("published_by")
+
+  examination     Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  sessions        ExaminationSession[]
+  schedules       ExaminationSchedule[]
+  hallAllocations HallAllocation[]
+  invigilators    InvigilatorAllocation[]
+  conflicts       ExaminationConflict[]
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@map("examination_versions")
+}
+
+model ExaminationSession {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  date            DateTime
+  sessionType     String    @map("session_type") // MORNING, AFTERNOON, EVENING
+  startTime       String    @map("start_time")
+  endTime         String    @map("end_time")
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  papers          ExaminationPaper[]
+  schedules       ExaminationSchedule[]
+
+  @@map("examination_sessions")
+}
+
+model ExaminationPaper {
+  id              String    @id @default(uuid())
+  sessionId       String    @map("session_id")
+  subjectId       String    @map("subject_id")
+  durationMinutes Int       @map("duration_minutes")
+  maximumMarks    Float     @map("maximum_marks")
+  passMarks       Float     @map("pass_marks")
+  isPractical     Boolean   @default(false) @map("is_practical")
+
+  session         ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  subject         Subject            @relation(fields: [subjectId], references: [id])
+
+  @@map("examination_papers")
+}
+
+model ExaminationSchedule {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  sessionId       String    @map("session_id")
+  subjectId       String    @map("subject_id")
+  
+  courseId        String?   @map("course_id")
+  semesterId      String?   @map("semester_id")
+  sectionId       String?   @map("section_id")
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  session         ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  subject         Subject            @relation(fields: [subjectId], references: [id])
+  
+  course          Course?   @relation(fields: [courseId], references: [id])
+  semester        Semester? @relation(fields: [semesterId], references: [id])
+  section         Section?  @relation(fields: [sectionId], references: [id])
+
+  @@map("examination_schedules")
+}
+
+model HallAllocation {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  resourceId      String    @map("resource_id") // Room
+  date            DateTime
+  sessionType     String    @map("session_type") // Ties to Session logic manually
+  
+  allocatedCapacity Int     @map("allocated_capacity")
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  resource        Resource           @relation(fields: [resourceId], references: [id])
+  seatingPlans    SeatingPlan[]
+  invigilators    InvigilatorAllocation[]
+
+  @@map("hall_allocations")
+}
+
+model SeatingPlan {
+  id              String    @id @default(uuid())
+  hallAllocationId String   @map("hall_allocation_id")
+  studentId       String    @map("student_id")
+  rowNumber       Int       @map("row_number")
+  columnNumber    Int       @map("column_number")
+  deskNumber      String?   @map("desk_number")
+  seatLabel       String?   @map("seat_label")
+
+  hallAllocation  HallAllocation @relation(fields: [hallAllocationId], references: [id], onDelete: Cascade)
+  student         Student        @relation(fields: [studentId], references: [id])
+
+  @@map("seating_plans")
+}
+
+model HallTicket {
+  id              String    @id @default(uuid())
+  institutionId   String    @map("institution_id")
+  studentId       String    @map("student_id")
+  examinationId   String    @map("examination_id") // Links to root Examination
+  
+  qrCodeData      String    @map("qr_code_data")
+  barcodeData     String?   @map("barcode_data")
+  status          String    @default("GENERATED") // GENERATED, DOWNLOADED
+  downloadedAt    DateTime? @map("downloaded_at")
+  
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  student         Student     @relation(fields: [studentId], references: [id])
+
+  @@unique([studentId, examinationId])
+  @@map("hall_tickets")
+}
+
+model InvigilatorAllocation {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  hallAllocationId String   @map("hall_allocation_id")
+  facultyId       String    @map("faculty_id")
+  status          String    @default("ASSIGNED") // ASSIGNED, CONFIRMED, SUBSTITUTED
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  hallAllocation  HallAllocation     @relation(fields: [hallAllocationId], references: [id], onDelete: Cascade)
+  faculty         Faculty            @relation(fields: [facultyId], references: [id])
+
+  @@map("invigilator_allocations")
+}
+
+model ExaminationConflict {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  conflictType    String    @map("conflict_type") // SEATING_CLASH, CAPACITY_EXCEEDED, INVIGILATOR_DOUBLE_BOOKED
+  severity        String    // CRITICAL, HIGH, MEDIUM, WARNING
+  description     String
+  
+  isResolved      Boolean   @default(false) @map("is_resolved")
+  resolutionType  String?   @map("resolution_type")
+  resolvedAt      DateTime? @map("resolved_at")
+
+  version         ExaminationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("examination_conflicts")
+}

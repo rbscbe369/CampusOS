@@ -1,0 +1,104 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: campusos
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: campusos_prod
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campusos"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    command: pnpm --filter @campusos/auth start
+    environment:
+      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
+      - JWT_SECRET=production_secret_key_change_me
+      - PORT=3001
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  institution-service:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    command: pnpm --filter @campusos/institution start
+    environment:
+      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
+      - PORT=3002
+    ports:
+      - "3002:3002"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  timetable-service:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    command: pnpm --filter @campusos/timetable start
+    environment:
+      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
+      - PORT=3005
+    ports:
+      - "3005:3005"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  examination-service:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    command: pnpm --filter @campusos/examination start
+    environment:
+      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
+      - PORT=3006
+    ports:
+      - "3006:3006"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  reporting-service:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    command: pnpm --filter @campusos/reporting start
+    environment:
+      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
+      - PORT=3007
+    ports:
+      - "3007:3007"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  admin-frontend:
+    build: 
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:3000/api
+    depends_on:
+      - auth-service
+      - institution-service
+
+volumes:
+  postgres_data:
