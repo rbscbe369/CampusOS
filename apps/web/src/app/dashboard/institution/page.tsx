@@ -18,7 +18,7 @@ export default function InstitutionSetup() {
   // Fetch existing institution on load
   useEffect(() => {
     const token = localStorage.getItem('campusos_token');
-    fetch('http://localhost:3002/api/v1/institution', {
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/institution`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(res => res.json())
@@ -49,7 +49,7 @@ export default function InstitutionSetup() {
     const token = localStorage.getItem('campusos_token');
 
     try {
-      const res = await fetch('http://localhost:3002/api/v1/institution', {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/institution`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

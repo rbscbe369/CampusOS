@@ -1,4 +1,6 @@
-import { Module } from '@nestjs/common';\nimport { ReportModule } from './report/report.module';\nimport { AuditModule } from './audit/audit.module';
+import { Module } from '@nestjs/common';
+import { ReportModule } from './report/report.module';
+import { AuditModule } from './audit/audit.module';
 
 @Module({
   imports: [ReportModule, AuditModule],

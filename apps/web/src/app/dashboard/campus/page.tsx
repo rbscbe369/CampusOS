@@ -29,7 +29,7 @@ export default function CampusSetup() {
   const fetchCampuses = async () => {
     try {
       const token = localStorage.getItem('campusos_token');
-      const res = await fetch('http://localhost:3001/api/v1/campus', {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/campus`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -46,7 +46,7 @@ export default function CampusSetup() {
   const fetchInstitutionId = async () => {
     try {
       const token = localStorage.getItem('campusos_token');
-      const res = await fetch('http://localhost:3002/api/v1/institution', {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/institution`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -76,7 +76,7 @@ export default function CampusSetup() {
 
     try {
       const token = localStorage.getItem('campusos_token');
-      const res = await fetch('http://localhost:3001/api/v1/campus', {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/campus`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

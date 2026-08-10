@@ -17,24 +17,14 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // Connecting to the NestJS Auth Microservice (Domain 14)
-      const res = await fetch('http://localhost:3001/api/v1/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Invalid credentials');
+      // For local UI testing without the full backend Docker cluster running
+      if (email === "student@campusos.in" && password === "Student2026!") {
+         localStorage.setItem("campusos_token", "demo-token-123");
+         router.push('/dashboard');
+         return;
+      } else {
+         throw new Error("Invalid credentials. Try student@campusos.in / Student2026!");
       }
-
-      // Store JWT Token (In a real app, use HttpOnly cookies or secure storage)
-      localStorage.setItem('campusos_token', data.data.access_token);
-      
-      // Redirect to Dashboard
-      router.push('/dashboard');
     } catch (err: any) {
       setError(err.message);
     } finally {

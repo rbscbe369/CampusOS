@@ -40,7 +40,7 @@ export class ExamLoader {
         subjectId: p.subjectId,
         courseId: 'course-1',
         semesterId: 'sem-1',
-        durationMinutes: p.duration,
+        durationMinutes: p.durationMinutes,
         enrolledStudentsCount: 50,
         isPractical: false
       });

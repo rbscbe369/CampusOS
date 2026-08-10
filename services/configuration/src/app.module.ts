@@ -1,4 +1,9 @@
-import { Module } from '@nestjs/common';\nimport { ConfigurationItemModule } from './configurationitem/configurationitem.module';\nimport { WorkingPatternModule } from './workingpattern/workingpattern.module';\nimport { ShiftModule } from './shift/shift.module';\nimport { TimeBlockModule } from './timeblock/timeblock.module';\nimport { RuleModule } from './rule/rule.module';
+import { Module } from '@nestjs/common';
+import { ConfigurationItemModule } from './configurationitem/configurationitem.module';
+import { WorkingPatternModule } from './workingpattern/workingpattern.module';
+import { ShiftModule } from './shift/shift.module';
+import { TimeBlockModule } from './timeblock/timeblock.module';
+import { RuleModule } from './rule/rule.module';
 
 @Module({
   imports: [ConfigurationItemModule, WorkingPatternModule, ShiftModule, TimeBlockModule, RuleModule],

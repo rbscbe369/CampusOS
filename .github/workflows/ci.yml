@@ -1,0 +1,49 @@
+name: CampusOS Enterprise CI Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 🛎️ Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: ⚙️ Setup Node.js (v20)
+      uses: actions/setup-node@v4
+      with:
+        node-version: 20
+
+    - name: 📦 Setup pnpm
+      uses: pnpm/action-setup@v3
+      with:
+        version: 9
+
+    - name: 📥 Install Dependencies
+      run: pnpm install --frozen-lockfile
+
+    - name: 🗄️ Generate Prisma Client
+      run: pnpm --filter @campusos/database run build
+      
+    - name: 🧪 Run Microservice Unit Tests (Jest)
+      run: pnpm --filter @campusos/student-service run test
+      
+    - name: 🌐 Install Playwright Browsers
+      run: pnpm --filter @campusos/admin exec playwright install --with-deps chromium
+
+    - name: 🖥️ Run E2E Frontend Tests (Playwright)
+      run: pnpm --filter @campusos/admin run test
+      
+    - name: 📊 Upload Test Results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: playwright-report
+        path: apps/admin/playwright-report/
+        retention-days: 7

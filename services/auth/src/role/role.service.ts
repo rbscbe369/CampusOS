@@ -11,7 +11,7 @@ export class RoleService {
 
   async findAll(institutionId?: string) {
     return this.prisma.role.findMany({
-      where: institutionId ? { institutionId } : undefined,
+      where: institutionId ? { institutionId } : {},
       include: {
         permissions: { include: { permission: true } }
       }

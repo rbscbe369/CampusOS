@@ -3,86 +3,156 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding Database with CampusOS Demo Data...');
+  console.log('🌱 Starting Enterprise Database Seed...');
 
-  // 1. Institution
-  const institution = await prisma.institution.upsert({
-    where: { code: 'TECH-UNIV' },
-    update: {},
-    create: {
-      code: 'TECH-UNIV',
-      name: 'Global Institute of Technology',
-      email: 'admin@techuniv.edu',
-      status: 'ACTIVE',
-    },
-  });
+  // 1. CLEAR EXISTING DATA
+  console.log('🧹 Clearing old data...');
+  await prisma.ioTTelemetryLog.deleteMany();
+  await prisma.ioTDevice.deleteMany();
+  await prisma.student.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.floor.deleteMany();
+  await prisma.building.deleteMany();
+  await prisma.campus.deleteMany();
+  await prisma.institution.deleteMany();
 
-  // 2. Campus
-  const mainCampus = await prisma.campus.create({
+  // 1.5 SEED SUPERADMIN USER
+  console.log('👑 Seeding Superadmin...');
+  const bcrypt = require('bcryptjs');
+  const hashedPassword = await bcrypt.hash('CampusAdmin2026!', 10);
+  
+  await prisma.user.create({
     data: {
-      institutionId: institution.id,
-      code: 'MC',
-      name: 'Main Campus',
-      city: 'Metropolis',
-      status: 'ACTIVE'
+      email: 'superadmin@campusos.in',
+      passwordHash: hashedPassword,
+      firstName: 'System',
+      lastName: 'Administrator',
+      isActive: true,
+      lastLoginAt: new Date(),
     }
   });
 
-  // 3. Departments
-  const deptCodes = ['CSE', 'ECE', 'MECH', 'CIVIL', 'IT', 'AI', 'MATH', 'PHY'];
-  const depts = [];
-  for (const code of deptCodes) {
-    const d = await prisma.department.create({
+  // 2. SEED INSTITUTION & CAMPUS
+  console.log('🏫 Seeding Institution...');
+  const inst = await prisma.institution.create({
+    data: {
+      name: 'Global Institute of Technology',
+      slug: 'global-tech',
+      planTier: 'ENTERPRISE',
+      billingStatus: 'ACTIVE',
+      campuses: {
+        create: [
+          { name: 'Main Campus', location: 'Bangalore' },
+          { name: 'North Campus', location: 'Delhi' }
+        ]
+      }
+    },
+    include: { campuses: true }
+  });
+
+  const mainCampus = inst.campuses[0];
+
+  // 3. SEED BUILDINGS & IOT HARDWARE (DIGITAL TWIN)
+  console.log('🏢 Seeding Buildings and IoT Hardware...');
+  const building = await prisma.building.create({
+    data: {
+      campusId: mainCampus.id,
+      name: 'Advanced Computing Block',
+      floors: {
+        create: [
+          { name: 'Ground Floor' },
+          { name: 'First Floor' }
+        ]
+      },
+      devices: {
+        create: [
+          { deviceType: 'HVAC', macAddress: '00:1A:2B:3C:4D:5E', ipAddress: '192.168.1.10', status: 'ONLINE' },
+          { deviceType: 'SMART_LOCK', macAddress: '00:1A:2B:3C:4D:5F', ipAddress: '192.168.1.11', status: 'ONLINE' },
+          { deviceType: 'CCTV', macAddress: '00:1A:2B:3C:4D:60', ipAddress: '192.168.1.12', status: 'ONLINE' },
+        ]
+      }
+    },
+    include: { devices: true }
+  });
+
+  // Insert Mock Telemetry
+  console.log('📡 Seeding Telemetry Data...');
+  const hvac = building.devices.find(d => d.deviceType === 'HVAC');
+  if (hvac) {
+    await prisma.ioTTelemetryLog.create({
+      data: { deviceId: hvac.id, payload: { temp: 23.5, humidity: 45 } }
+    });
+  }
+
+  // 4. SEED STUDENTS & INDIA STACK
+  console.log('🎓 Seeding Students & Credentials...');
+  const students = [
+    { firstName: 'Aarav', lastName: 'Patel', email: 'aarav.p@student.edu', rollNumber: 'CS23-001' },
+    { firstName: 'Diya', lastName: 'Sharma', email: 'diya.s@student.edu', rollNumber: 'CS23-002' },
+    { firstName: 'Rohan', lastName: 'Gupta', email: 'rohan.g@student.edu', rollNumber: 'CS23-003' },
+  ];
+
+  for (const stu of students) {
+    const created = await prisma.student.create({
       data: {
-        institutionId: institution.id,
-        campusId: mainCampus.id,
-        code,
-        name: `${code} Department`,
-        status: 'ACTIVE'
+        userId: `usr_${Math.random().toString(36).substring(7)}`,
+        institutionId: inst.id,
+        ...stu,
+        abcCredits: {
+          create: {
+            abcId: `ABC-${Math.floor(100000000000 + Math.random() * 900000000000)}`,
+            totalCredits: 120
+          }
+        },
+        digiLocker: {
+          create: {
+            digilockerId: `DL-${stu.rollNumber}`,
+            syncStatus: 'CONNECTED'
+          }
+        }
       }
     });
-    depts.push(d);
-  }
 
-  // 4. Faculty (3 per department = 24 Faculty)
-  let employeeIdCounter = 1000;
-  for (const dept of depts) {
-    for (let i = 0; i < 3; i++) {
-      await prisma.faculty.create({
-        data: {
-          institutionId: institution.id,
-          employeeCode: `EMP${employeeIdCounter++}`,
-          firstName: 'Dr. Faculty',
-          lastName: `${dept.code} ${i + 1}`,
-          email: `emp${employeeIdCounter}@techuniv.edu`,
-          departmentId: dept.id,
-          status: 'ACTIVE'
-        }
-      });
-    }
-  }
-
-  // 5. Students (600 total, spread across departments)
-  let studentCounter = 2026001;
-  const studentsToCreate = [];
-  for (let i = 0; i < 600; i++) {
-    const dept = depts[i % depts.length];
-    studentsToCreate.push({
-      institutionId: institution.id,
-      admissionNumber: `ADM${studentCounter++}`,
-      firstName: 'Student',
-      lastName: `${i + 1}`,
-      email: `student${studentCounter}@student.techuniv.edu`,
-      status: 'ACTIVE'
+    // Seed Aadhaar
+    await prisma.governmentDocument.create({
+      data: {
+        studentId: created.id,
+        documentType: 'AADHAAR',
+        documentNumber: `XXXX-XXXX-${Math.floor(1000 + Math.random() * 9000)}`,
+        issuer: 'UIDAI',
+        issueDate: new Date('2020-01-01'),
+        isVerified: true,
+        fileUrl: 'https://digilocker.gov.in/mock-aadhaar.pdf'
+      }
     });
   }
-  
-  await prisma.student.createMany({
-    data: studentsToCreate,
-    skipDuplicates: true
+
+  // 5. SEED LOW CODE APP (CAFETERIA)
+  console.log('🛠️ Seeding Low-Code Custom App...');
+  await prisma.customApp.create({
+    data: {
+      name: 'Cafeteria Feedback',
+      slug: 'cafeteria-feedback',
+      icon: 'coffee',
+      models: {
+        create: [
+          {
+            name: 'Cafeteria Feedback Data',
+            tableName: 'custom_cafeteria_feedback',
+            fields: {
+              create: [
+                { fieldName: 'student_id', fieldType: 'STRING', isRequired: true },
+                { fieldName: 'rating', fieldType: 'NUMBER', isRequired: true },
+                { fieldName: 'comments', fieldType: 'STRING', isRequired: false },
+              ]
+            }
+          }
+        ]
+      }
+    }
   });
 
-  console.log('Successfully seeded 1 Institution, 1 Campus, 8 Departments, 24 Faculty, and 600 Students.');
+  console.log('✅ Enterprise Database Seeding Complete!');
 }
 
 main()

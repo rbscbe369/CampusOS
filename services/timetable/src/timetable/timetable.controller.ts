@@ -34,4 +34,16 @@ export class TimetableController {
     const data = await this.service.delete(id);
     return { success: true, message: 'Timetable deleted', data, meta: {} };
   }
+
+  @Get('versions/:versionId/slots')
+  async getSlots(@Param('versionId') versionId: string) {
+    const data = await this.service.getSlots(versionId);
+    return { success: true, data };
+  }
+
+  @Post('slots')
+  async createSlot(@Body() dto: any) {
+    const data = await this.service.createSlot(dto);
+    return { success: true, data };
+  }
 }

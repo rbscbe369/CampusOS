@@ -1,46 +1,27 @@
-import { Controller, Post, Body, Get, UseGuards, Delete, Param } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { LoginDTO } from '@campusos/types';
-import { PublicRoute } from '../common/decorators/public-route.decorator';
-import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RegisterDto, LoginDto } from './dto/auth.dto';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
-@Controller('api/v1/auth')
+@ApiTags('Authentication')
+@Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @PublicRoute()
-  @Post('login')
-  async login(@Body() loginDto: LoginDTO) {
-    const result = await this.authService.login(loginDto);
-    return {
-      success: true,
-      message: 'Login successful',
-      data: result,
-      meta: {}
-    };
+  @Post('register')
+  @ApiOperation({ summary: 'Register a new admin user' })
+  @ApiResponse({ status: 201, description: 'User successfully registered.' })
+  @ApiResponse({ status: 409, description: 'User already exists.' })
+  register(@Body() dto: RegisterDto): Promise<any> {
+    return this.authService.register(dto);
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Post('logout')
-  async logout(@CurrentUser() user: any) {
-    const result = await this.authService.logout(user.sub);
-    return {
-      success: true,
-      message: 'Logout successful',
-      data: result,
-      meta: {}
-    };
-  }
-  
-  @UseGuards(JwtAuthGuard)
-  @Get('me')
-  async me(@CurrentUser() user: any) {
-    return {
-      success: true,
-      message: 'User retrieved',
-      data: user,
-      meta: {}
-    };
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Authenticate and receive a JWT' })
+  @ApiResponse({ status: 200, description: 'Successfully authenticated, returns JWT.' })
+  @ApiResponse({ status: 401, description: 'Invalid credentials.' })
+  login(@Body() dto: LoginDto): Promise<any> {
+    return this.authService.login(dto);
   }
 }

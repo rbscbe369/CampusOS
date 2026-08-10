@@ -21,15 +21,15 @@ export class ConstraintLoader {
 
     // 1. Load Rooms
     const rooms = await this.prisma.resource.findMany({
-      where: { institutionId, type: 'ROOM', status: 'ACTIVE' },
+      where: { institutionId, resourceType: 'ROOM', status: 'ACTIVE' },
     });
     rooms.forEach(r => {
       context.rooms.set(r.id, {
         id: r.id,
         name: r.name,
         capacity: r.capacity || 30,
-        isLab: r.isLab || false,
-        departmentId: r.departmentId,
+        isLab: r.resourceType === 'LAB',
+        departmentId: (r as any).departmentId || undefined,
       });
     });
 
@@ -49,13 +49,22 @@ export class ConstraintLoader {
     // 3. Load Subjects
     const subjects = await this.prisma.subject.findMany({
       where: { institutionId, status: 'ACTIVE' },
+      include: {
+        semester: {
+          include: {
+            sections: {
+              where: { status: 'ACTIVE' }
+            }
+          }
+        }
+      }
     });
     subjects.forEach(s => {
       context.subjects.set(s.id, {
         id: s.id,
         name: s.name,
         weeklyHours: s.credits || 4, // simplistic mapping
-        isLab: s.type === 'LAB',
+        isLab: !s.isTheory,
         requiredRoomCapacity: 30,
         departmentId: s.departmentId,
       });
@@ -80,7 +89,7 @@ export class ConstraintLoader {
     }
 
     // 5. Generate Sessions to Schedule
-    // For every active subject offering, we need to schedule N sessions per week.
+    // For every active subject offering, we need to schedule N sessions per week per active section.
     let sessionIdCounter = 1;
     for (const subject of subjects) {
       // Find a faculty mapped to this subject's department (mock logic for demo)
@@ -89,17 +98,21 @@ export class ConstraintLoader {
 
       const sessionsNeeded = subject.credits || 4; // Use credits as proxy for weekly hours
       
-      for (let i = 0; i < sessionsNeeded; i++) {
-        context.sessionsToSchedule.push({
-          id: `session-${sessionIdCounter++}`,
-          subjectId: subject.id,
-          facultyId: eligibleFaculty.id,
-          courseId: 'mock-course',
-          semesterId: 'mock-sem',
-          sectionId: 'mock-sec',
-          isLab: subject.type === 'LAB',
-          durationInBlocks: 1,
-        });
+      const targetSections = subject.semester?.sections?.length ? subject.semester.sections : [{ id: 'mock-sec', name: 'Default' }];
+
+      for (const section of targetSections) {
+        for (let i = 0; i < sessionsNeeded; i++) {
+          context.sessionsToSchedule.push({
+            id: `session-${sessionIdCounter++}`,
+            subjectId: subject.id,
+            facultyId: eligibleFaculty.id,
+            courseId: subject.semester?.courseId || 'mock-course',
+            semesterId: subject.semesterId || 'mock-sem',
+            sectionId: section.id,
+            isLab: !subject.isTheory,
+            durationInBlocks: 1,
+          });
+        }
       }
     }
 

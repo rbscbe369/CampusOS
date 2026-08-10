@@ -1,114 +1,74 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { PrismaClient } from '@campusos/database';
+import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
+import { RegisterDto, LoginDto } from './dto/auth.dto';
 import * as bcrypt from 'bcryptjs';
-import { LoginDTO } from '@campusos/types';
 
 @Injectable()
 export class AuthService {
-  private prisma = new PrismaClient();
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwtService: JwtService
+  ) {}
 
-  constructor(private jwtService: JwtService) {}
+  async register(dto: RegisterDto): Promise<any> {
+    const existing = await this.prisma.user.findFirst({
+      where: { OR: [{ email: dto.email }, { username: dto.username }] }
+    });
 
-  async login(loginDto: LoginDTO) {
-    const user = await this.prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: loginDto.emailOrUsername },
-          { username: loginDto.emailOrUsername }
-        ]
+    if (existing) {
+      throw new ConflictException('User with this email or username already exists.');
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(dto.password, salt);
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        username: dto.username,
+        passwordHash,
+        status: 'ACTIVE',
       },
-      include: {
-        roles: {
-          include: {
-            role: {
-              include: {
-                permissions: {
-                  include: { permission: true }
-                }
-              }
-            }
-          }
-        }
-      }
     });
 
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    if (user.status === 'LOCKED') {
-      if (user.accountLockUntil && user.accountLockUntil > new Date()) {
-        throw new UnauthorizedException('Account is locked. Try again later.');
-      } else {
-        await this.prisma.user.update({
-          where: { id: user.id },
-          data: { status: 'ACTIVE', failedLoginCount: 0, accountLockUntil: null }
-        });
-      }
-    } else if (user.status !== 'ACTIVE') {
-      throw new UnauthorizedException('Account is not active');
-    }
-
-    const isMatch = await bcrypt.compare(loginDto.password, user.passwordHash);
-    
-    if (!isMatch) {
-      const failedCount = user.failedLoginCount + 1;
-      if (failedCount >= 5) {
-        await this.prisma.user.update({
-          where: { id: user.id },
-          data: { 
-            failedLoginCount: failedCount, 
-            status: 'LOCKED',
-            accountLockUntil: new Date(Date.now() + 15 * 60 * 1000) // 15 mins lock
-          }
-        });
-      } else {
-        await this.prisma.user.update({
-          where: { id: user.id },
-          data: { failedLoginCount: failedCount }
-        });
-      }
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    // Reset failed counts on success
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { failedLoginCount: 0, accountLockUntil: null, lastLogin: new Date() }
-    });
-
-    // Extract permissions and roles
-    const roles = user.roles.map(r => ({ id: r.role.id, name: r.role.name }));
-    const permissions = new Set<string>();
-    user.roles.forEach(ur => {
-      ur.role.permissions.forEach(rp => permissions.add(rp.permission.name));
-    });
-
-    const payload = { 
-      sub: user.id, 
-      institutionId: user.institutionId,
-      username: user.username,
-      email: user.email,
-      roles,
-      permissions: Array.from(permissions)
-    };
-
-    return {
-      accessToken: this.jwtService.sign(payload),
-      user: {
-        id: user.id,
-        institutionId: user.institutionId,
-        username: user.username,
-        email: user.email,
-        roles,
-        permissions: Array.from(permissions),
-        status: user.status
-      }
-    };
+    // Exclude passwordHash from response
+    const { passwordHash: _, ...result } = user;
+    return result;
   }
 
-  async logout(userId: string) {
-    return { success: true, message: 'Logged out successfully' };
+  async login(dto: LoginDto): Promise<any> {
+    const email = dto.email.trim();
+    console.log(`[AuthService] Attempting login for email: "${email}" with password length: ${dto.password.length}`);
+    const user = await this.prisma.user.findUnique({
+      where: { email }
+    });
+
+    if (!user || user.status !== 'ACTIVE') {
+      console.log(`[AuthService] User not found or inactive for email: ${dto.email}`);
+      throw new UnauthorizedException('Invalid credentials or inactive account.');
+    }
+
+    const isMatch = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!isMatch) {
+      console.log(`[AuthService] Invalid password provided for email: ${dto.email}`);
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+
+    // Update last login
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLogin: new Date() }
+    });
+
+    const payload = { sub: user.id, username: user.username, email: user.email };
+    return {
+      access_token: this.jwtService.sign(payload),
+      user: {
+        id: user.id,
+        email: user.email,
+        username: user.username
+      }
+    };
   }
 }

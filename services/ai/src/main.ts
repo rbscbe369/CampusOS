@@ -3,7 +3,8 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.enableCors();
-  await app.listen(process.env.PORT || 3000);
+  const port = process.env.PORT || 4004;
+  await app.listen(port);
+  console.log(`[AI Copilot Service] Running on port ${port}`);
 }
 bootstrap();

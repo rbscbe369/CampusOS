@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';\nimport { CalendarEventModule } from './calendarevent/calendarevent.module';
+import { Module } from '@nestjs/common';
+import { CalendarEventModule } from './calendarevent/calendarevent.module';
 
 @Module({
   imports: [CalendarEventModule],

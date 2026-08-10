@@ -26,4 +26,35 @@ export class TimetableService {
   async delete(id: string) {
     return this.prisma.timetable.delete({ where: { id } });
   }
+
+  async getSlots(versionId: string) {
+    return this.prisma.timetableSlot.findMany({
+      where: { versionId },
+      include: {
+        timeBlock: true,
+        faculty: true,
+        subject: true,
+        resource: true
+      }
+    });
+  }
+
+  async createSlot(data: any) {
+    return this.prisma.timetableSlot.create({
+      data: {
+        versionId: data.versionId,
+        dayOfWeek: data.dayOfWeek,
+        timeBlockId: data.timeBlockId,
+        subjectId: data.subjectId,
+        facultyId: data.facultyId,
+        resourceId: data.resourceId
+      },
+      include: {
+        timeBlock: true,
+        faculty: true,
+        subject: true,
+        resource: true
+      }
+    });
+  }
 }

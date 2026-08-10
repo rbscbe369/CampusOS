@@ -19,7 +19,7 @@ export class UserService {
 
   async findAll(institutionId?: string) {
     return this.prisma.user.findMany({
-      where: institutionId ? { institutionId } : undefined,
+      where: institutionId ? { institutionId } : {},
       select: {
         id: true,
         username: true,

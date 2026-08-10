@@ -4,12 +4,12 @@ import { AssignmentEngine } from './assignment-engine';
 import { RepairEngine } from './repair-engine';
 import { OptimizationEngine } from './optimization-engine';
 import { ExamPublisher } from './publisher';
-import { DiagnosticReporter, ExamDiagnosticReport } from './diagnostic-reporter';
+import { DiagnosticReporter } from './diagnostic-reporter';
 
 export class EnterpriseExamScheduler {
   constructor(private readonly prisma: PrismaClient) {}
 
-  public async execute(institutionId: string, versionId: string): Promise<{ success: boolean; report: ExamDiagnosticReport }> {
+  public async execute(institutionId: string, versionId: string): Promise<{ success: boolean; report: any }> {
     const startTime = Date.now();
     console.log(`[Exam Scheduler] Starting Exam Engine for Institution ${institutionId} | Version ${versionId}`);
 

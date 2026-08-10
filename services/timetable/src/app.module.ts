@@ -1,4 +1,8 @@
-import { Module } from '@nestjs/common';\nimport { TimetableModule } from './timetable/timetable.module';\nimport { TimetableVersionModule } from './timetableversion/timetableversion.module';\nimport { TimetableSlotModule } from './timetableslot/timetableslot.module';\nimport { TimetableConflictModule } from './timetableconflict/timetableconflict.module';
+import { Module } from '@nestjs/common';
+import { TimetableModule } from './timetable/timetable.module';
+import { TimetableVersionModule } from './timetableversion/timetableversion.module';
+import { TimetableSlotModule } from './timetableslot/timetableslot.module';
+import { TimetableConflictModule } from './timetableconflict/timetableconflict.module';
 
 @Module({
   imports: [TimetableModule, TimetableVersionModule, TimetableSlotModule, TimetableConflictModule],

@@ -19,7 +19,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
 
     // Fetch user details
-    fetch('http://localhost:3001/api/v1/auth/me', {
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/auth/me`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(res => res.json())

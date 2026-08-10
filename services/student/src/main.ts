@@ -1,9 +1,24 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  
+  // Enable CORS for frontend connectivity
   app.enableCors();
-  await app.listen(process.env.PORT || 3000);
+
+  // Setup Swagger OpenAPI
+  const config = new DocumentBuilder()
+    .setTitle('CampusOS Global Student Passport API')
+    .setDescription('The identity engine for student passport management.')
+    .setVersion('1.0')
+    .build();
+  
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('api/docs', app, document);
+
+  // Start service on port 3002
+  await app.listen(process.env.PORT || 3002);
 }
 bootstrap();

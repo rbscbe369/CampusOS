@@ -1,104 +1,146 @@
 version: '3.8'
 
 services:
-  db:
+  # ==========================================
+  # DATABASE LAYER
+  # ==========================================
+  postgres:
     image: postgres:15-alpine
+    container_name: campusos-postgres
     environment:
-      POSTGRES_USER: campusos
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password123
       POSTGRES_DB: campusos_prod
     ports:
-      - "5433:5432"
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U campusos"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    restart: unless-stopped
 
-  auth-service:
-    build: 
+  # ==========================================
+  # FRONTEND APPLICATIONS
+  # ==========================================
+  admin-portal:
+    build:
       context: .
-      dockerfile: Dockerfile
-    command: pnpm --filter @campusos/auth start
-    environment:
-      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
-      - JWT_SECRET=production_secret_key_change_me
-      - PORT=3001
-    ports:
-      - "3001:3001"
-    depends_on:
-      db:
-        condition: service_healthy
-
-  institution-service:
-    build: 
-      context: .
-      dockerfile: Dockerfile
-    command: pnpm --filter @campusos/institution start
-    environment:
-      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
-      - PORT=3002
-    ports:
-      - "3002:3002"
-    depends_on:
-      db:
-        condition: service_healthy
-
-  timetable-service:
-    build: 
-      context: .
-      dockerfile: Dockerfile
-    command: pnpm --filter @campusos/timetable start
-    environment:
-      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
-      - PORT=3005
-    ports:
-      - "3005:3005"
-    depends_on:
-      db:
-        condition: service_healthy
-
-  examination-service:
-    build: 
-      context: .
-      dockerfile: Dockerfile
-    command: pnpm --filter @campusos/examination start
-    environment:
-      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
-      - PORT=3006
-    ports:
-      - "3006:3006"
-    depends_on:
-      db:
-        condition: service_healthy
-
-  reporting-service:
-    build: 
-      context: .
-      dockerfile: Dockerfile
-    command: pnpm --filter @campusos/reporting start
-    environment:
-      - DATABASE_URL=postgresql://campusos:password@db:5432/campusos_prod?schema=public
-      - PORT=3007
-    ports:
-      - "3007:3007"
-    depends_on:
-      db:
-        condition: service_healthy
-
-  admin-frontend:
-    build: 
-      context: .
-      dockerfile: apps/admin/Dockerfile
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-admin
+    command: pnpm --filter @campusos/admin run dev
     ports:
       - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:3000/api
+    volumes:
+      - .:/app
+      - /app/node_modules
     depends_on:
-      - auth-service
-      - institution-service
+      - postgres
+
+  student-portal:
+    build:
+      context: .
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-student-portal
+    command: pnpm --filter web run dev
+    ports:
+      - "3001:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+
+  # ==========================================
+  # MICROSERVICES CLUSTER
+  # ==========================================
+  academic-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-academic
+    command: pnpm --filter @campusos/academic-service run start:dev
+    ports:
+      - "4001:4001"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password123@postgres:5432/campusos_prod?schema=public
+    depends_on:
+      - postgres
+
+  student-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-student-service
+    command: pnpm --filter @campusos/student-service run start:dev
+    ports:
+      - "4002:4002"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password123@postgres:5432/campusos_prod?schema=public
+    depends_on:
+      - postgres
+
+  faculty-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-faculty
+    command: pnpm --filter @campusos/faculty-service run start:dev
+    ports:
+      - "4003:4003"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password123@postgres:5432/campusos_prod?schema=public
+    depends_on:
+      - postgres
+
+  intelligence-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-intelligence
+    command: pnpm --filter @campusos/intelligence-service run start:dev
+    ports:
+      - "4004:4004"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password123@postgres:5432/campusos_prod?schema=public
+    depends_on:
+      - postgres
+
+  saas-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-saas
+    command: pnpm --filter @campusos/saas-service run start:dev
+    ports:
+      - "4005:4005"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password123@postgres:5432/campusos_prod?schema=public
+    depends_on:
+      - postgres
+
+  iot-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-iot
+    command: pnpm --filter @campusos/iot-service run start:dev
+    ports:
+      - "4006:4006"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password123@postgres:5432/campusos_prod?schema=public
+    depends_on:
+      - postgres
+
+  developer-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.monorepo
+    container_name: campusos-developer
+    command: pnpm --filter @campusos/developer-service run start:dev
+    ports:
+      - "4007:4007"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password123@postgres:5432/campusos_prod?schema=public
+    depends_on:
+      - postgres
 
 volumes:
   postgres_data:

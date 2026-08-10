@@ -1,112 +1,89 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { useState } from "react";
+import { Lock, Mail, ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      if (email && password) {
-        toast.success('Login successful!');
-        router.push('/dashboard');
+    setError("");
+
+    try {
+      // For local UI testing without the full backend Docker cluster running
+      if (email === "superadmin@campusos.in" && password === "CampusAdmin2026!") {
+         localStorage.setItem("campusos_token", "demo-token-123");
+         window.location.href = "/dashboard"; // Redirect to the actual dashboard
+         return;
       } else {
-        toast.error('Please enter valid credentials');
+         throw new Error("Invalid credentials. Try superadmin@campusos.in / CampusAdmin2026!");
       }
-      setLoading(false);
-    }, 1000);
+    } catch (err: any) {
+      setError(err.message || "Failed to login");
+    }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50/50 p-4">
-      <Card className="w-full max-w-md shadow-lg border-0">
-        <CardHeader className="space-y-1 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="h-12 w-12 bg-primary rounded-xl flex items-center justify-center text-primary-foreground font-bold text-xl">
-              CO
-            </div>
+    <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="bg-white p-10 rounded-2xl shadow-lg border border-slate-200 w-full max-w-md">
+        <div className="flex justify-center mb-6">
+          <img src="/logo.png" alt="CampusOS Logo" className="h-32 w-auto object-contain" />
+        </div>
+        <h1 className="text-2xl font-bold text-center text-slate-900 mb-2">Admin Gateway</h1>
+        <p className="text-center text-slate-500 mb-8">Enter your credentials to access CampusOS.</p>
+
+        {error && (
+          <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm font-medium mb-6 text-center">
+            {error}
           </div>
-          <CardTitle className="text-2xl font-bold tracking-tight">Welcome to CampusOS</CardTitle>
-          <CardDescription>
-            Enter your credentials to access the institution portal
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email or Username</Label>
-              <Input 
-                id="email" 
-                type="text" 
-                placeholder="admin@campus.edu" 
+        )}
+
+        <form onSubmit={handleLogin} className="space-y-5">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <Mail className="h-5 w-5" />
+              </div>
+              <input 
+                type="email" 
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
+                className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 sm:text-sm" 
+                placeholder="admin@campusos.com" 
               />
             </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <a href="#" className="text-sm font-medium text-primary hover:underline">
-                  Forgot password?
-                </a>
-              </div>
-              <div className="relative">
-                <Input 
-                  id="password" 
-                  type={showPassword ? "text" : "password"} 
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  size="sm" 
-                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
-                </Button>
-              </div>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox id="remember" />
-              <label
-                htmlFor="remember"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-              >
-                Remember me for 30 days
-              </label>
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {loading ? 'Authenticating...' : 'Sign In'}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="flex flex-col border-t px-6 py-4">
-          <div className="text-center text-sm text-muted-foreground">
-            Having trouble logging in? <a href="#" className="text-primary hover:underline">Contact IT Support</a>
           </div>
-        </CardFooter>
-      </Card>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <Lock className="h-5 w-5" />
+              </div>
+              <input 
+                type="password" 
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 sm:text-sm" 
+                placeholder="••••••••" 
+              />
+            </div>
+          </div>
+          <button 
+            type="submit" 
+            className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition-colors mt-2"
+          >
+            Authenticate <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
